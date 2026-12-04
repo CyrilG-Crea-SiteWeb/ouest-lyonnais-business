@@ -11,11 +11,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, Presentation } from "lucide-react";
+import { Download, Loader2, Presentation, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import {
   MOIS_FR,
+  exportPodiumPptx,
   exportRapportAnnuelPptx,
+  exportRapportCompletPptx,
   exportRapportMensuelPptx,
 } from "@/lib/export-rapport-activite";
 
@@ -29,14 +31,17 @@ const moisCourant = () => {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
 };
 
+type Export = "annuel" | "mensuel" | "podium" | "complet";
+
 /**
- * Génère les 2 slides « Rapport d'activité » des réunions (.pptx) :
- * annuel (année OLB vs précédente) et mensuel (mois vs M-1).
+ * Génère les 3 slides « Rapport d'activité » des réunions (.pptx) :
+ * annuel (année OLB vs précédente), mensuel (mois vs M-1) et podium du mois,
+ * séparément ou dans un seul fichier.
  */
 export function ExportRapportActivite() {
   const [anneeOlb, setAnneeOlb] = useState(String(anneeOlbCourante()));
   const [mois, setMois] = useState(moisCourant());
-  const [enCours, setEnCours] = useState<"annuel" | "mensuel" | null>(null);
+  const [enCours, setEnCours] = useState<Export | null>(null);
 
   // Première réunion connue : borne basse des listes de mois / années.
   const { data: premiereDate } = useQuery({
@@ -78,12 +83,14 @@ export function ExportRapportActivite() {
     return out;
   }, [premiereDate]);
 
-  const lancer = async (kind: "annuel" | "mensuel") => {
+  const lancer = async (kind: Export) => {
     setEnCours(kind);
     try {
       if (kind === "annuel") await exportRapportAnnuelPptx(Number(anneeOlb));
-      else await exportRapportMensuelPptx(mois);
-      toast.success("Slide PowerPoint générée.");
+      else if (kind === "mensuel") await exportRapportMensuelPptx(mois);
+      else if (kind === "podium") await exportPodiumPptx(mois);
+      else await exportRapportCompletPptx(Number(anneeOlb), mois);
+      toast.success(kind === "complet" ? "PowerPoint généré (3 slides)." : "Slide générée.");
     } catch (e) {
       toast.error((e as { message?: string })?.message ?? "Erreur d'export");
     } finally {
@@ -141,6 +148,29 @@ export function ExportRapportActivite() {
             {enCours === "mensuel" ? <Loader2 className="h-4 w-4 animate-spin" /> : ".pptx"}
           </Button>
         </div>
+
+        <Button
+          variant="outline"
+          onClick={() => lancer("podium")}
+          disabled={enCours !== null}
+          className="w-full"
+        >
+          {enCours === "podium" ? (
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          ) : (
+            <Trophy className="h-4 w-4 mr-2" />
+          )}
+          Podium du mois choisi (.pptx)
+        </Button>
+
+        <Button onClick={() => lancer("complet")} disabled={enCours !== null} className="w-full">
+          {enCours === "complet" ? (
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          ) : (
+            <Download className="h-4 w-4 mr-2" />
+          )}
+          Les 3 slides dans un seul fichier
+        </Button>
 
         <p className="text-xs text-muted-foreground">
           Recommandations = recos internes + externes · Pépettes = mercis pour le business · Bugne à
