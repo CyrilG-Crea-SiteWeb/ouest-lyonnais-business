@@ -31,7 +31,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { Comments } from "@/components/Comments";
 import { ExportRecos } from "@/components/ExportRecos";
 import { MembreCombobox } from "@/components/MembreCombobox";
 import { membreCorrespond } from "@/lib/membres-recherche";
@@ -1297,7 +1296,6 @@ function RecoRow({
           </AlertDialog>
         )}
       </div>
-      <Comments typeContenu="recommandation" contenuId={reco.id} />
     </div>
   );
 }
