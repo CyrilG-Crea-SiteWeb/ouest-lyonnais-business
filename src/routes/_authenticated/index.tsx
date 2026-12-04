@@ -20,7 +20,6 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "@/components/ui/carousel";
-import { Comments } from "@/components/Comments";
 import { titreConference } from "@/lib/conferences";
 import {
   ResponsiveContainer,
@@ -739,7 +738,6 @@ function RecoRecueRow({ reco }: { reco: any }) {
         {dateAffichee}
       </p>
 
-      <Comments typeContenu="recommandation" contenuId={reco.id} />
     </div>
   );
 }
