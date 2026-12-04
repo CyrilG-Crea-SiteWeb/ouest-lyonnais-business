@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { ExportRecos } from "@/components/ExportRecos";
+import { ExportRapportActivite } from "@/components/ExportRapportActivite";
 import { MembreCombobox } from "@/components/MembreCombobox";
 import { membreCorrespond } from "@/lib/membres-recherche";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -366,6 +367,7 @@ function RecosPage() {
             }}
           />
           {isBureau && ecranLarge && <ExportRecos />}
+          {isBureau && ecranLarge && <ExportRapportActivite />}
         </aside>
 
         <section className="min-w-0 space-y-4">
@@ -462,6 +464,7 @@ function RecosPage() {
       </div>
 
       {isBureau && !ecranLarge && <ExportRecos />}
+      {isBureau && !ecranLarge && <ExportRapportActivite />}
     </div>
   );
 }
