@@ -4,6 +4,9 @@
  *  - mensuel : un mois comparé au mois précédent entier (M-1) ;
  *  - podium : top 3 des membres du mois, jusqu'à la dernière réunion passée.
  *
+ * Annuel : si un admin a saisi les totaux d'une année (table
+ * `historique_activite`), ils remplacent le calcul automatique.
+ *
  * Indicateurs globaux (rattachés à la date de réunion = semaines.date_fin) :
  *  - Les recommandations : reco interne + reco externe (nombre de saisies) ;
  *  - Thank U for Pépettes : somme des montants « merci pour le business » ;
@@ -143,6 +146,27 @@ function statsGlobales(a: Activite): StatsActivite {
 
 export async function calculerStatsActivite(plage: Plage) {
   return statsGlobales(await chargerActivite(plage));
+}
+
+/**
+ * Totaux d'une année OLB : le total saisi par un admin dans
+ * `historique_activite` fait foi ; à défaut, calcul à partir des recos.
+ */
+export async function statsAnneeOlb(anneeDebut: number): Promise<StatsActivite> {
+  const { data, error } = await supabase
+    .from("historique_activite")
+    .select("nb_recos, montant_pepettes, nb_bugne")
+    .eq("annee_olb", anneeDebut)
+    .maybeSingle();
+  // Erreur (ex. migration pas encore appliquée) : on retombe sur le calcul.
+  if (!error && data) {
+    return {
+      recos: data.nb_recos,
+      pepettes: Number(data.montant_pepettes),
+      bugne: data.nb_bugne,
+    };
+  }
+  return calculerStatsActivite(plageAnneeOlb(anneeDebut));
 }
 
 // --- 3. Podium ----------------------------------------------------------------
@@ -467,10 +491,7 @@ async function telecharger(pptx: PptxGenJS, fileName: string) {
 const refAnnee = (anneeDebut: number) => `${anneeDebut - 1}-${String(anneeDebut).slice(2)}`; // 2024-25
 
 async function ajouterAnnuel(pptx: PptxGenJS, anneeDebut: number) {
-  const [c, p] = await Promise.all([
-    calculerStatsActivite(plageAnneeOlb(anneeDebut)),
-    calculerStatsActivite(plageAnneeOlb(anneeDebut - 1)),
-  ]);
+  const [c, p] = await Promise.all([statsAnneeOlb(anneeDebut), statsAnneeOlb(anneeDebut - 1)]);
   slideIndicateurs(
     pptx,
     ["RAPPORT D'ACTIVITÉ ANNUEL", `Juin ${anneeDebut} au 31 Mai ${anneeDebut + 1}`],

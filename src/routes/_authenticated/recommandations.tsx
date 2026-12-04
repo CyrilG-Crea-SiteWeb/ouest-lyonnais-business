@@ -33,6 +33,7 @@ import {
 import { toast } from "sonner";
 import { ExportRecos } from "@/components/ExportRecos";
 import { ExportRapportActivite } from "@/components/ExportRapportActivite";
+import { HistoriqueActiviteAdmin } from "@/components/HistoriqueActiviteAdmin";
 import { MembreCombobox } from "@/components/MembreCombobox";
 import { membreCorrespond } from "@/lib/membres-recherche";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -368,6 +369,7 @@ function RecosPage() {
           />
           {isBureau && ecranLarge && <ExportRecos />}
           {isBureau && ecranLarge && <ExportRapportActivite />}
+          {isAdmin && ecranLarge && <HistoriqueActiviteAdmin />}
         </aside>
 
         <section className="min-w-0 space-y-4">
@@ -465,6 +467,7 @@ function RecosPage() {
 
       {isBureau && !ecranLarge && <ExportRecos />}
       {isBureau && !ecranLarge && <ExportRapportActivite />}
+      {isAdmin && !ecranLarge && <HistoriqueActiviteAdmin />}
     </div>
   );
 }
