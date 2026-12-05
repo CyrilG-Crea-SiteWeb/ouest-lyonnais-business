@@ -20,6 +20,7 @@ import {
   exportRapportCompletPptx,
   exportRapportMensuelPptx,
 } from "@/lib/export-rapport-activite";
+import { useHistoriqueActivite } from "@/hooks/use-historique-activite";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const anneeOlbCourante = () => {
@@ -58,6 +59,8 @@ export function ExportRapportActivite() {
     },
   });
 
+  const { data: historique = [] } = useHistoriqueActivite();
+
   const anneesOptions = useMemo(() => {
     const fin = anneeOlbCourante();
     let debut = fin - 1;
@@ -65,10 +68,12 @@ export function ExportRapportActivite() {
       const a = Number(premiereDate.slice(0, 4));
       debut = Math.min(debut, Number(premiereDate.slice(5, 7)) >= 6 ? a : a - 1);
     }
+    // Années dont les totaux ont été saisis par un admin.
+    historique.forEach((h) => (debut = Math.min(debut, h.annee_olb)));
     const out: number[] = [];
     for (let a = fin; a >= debut; a--) out.push(a);
     return out;
-  }, [premiereDate]);
+  }, [premiereDate, historique]);
 
   const moisOptions = useMemo(() => {
     const out: { key: string; label: string }[] = [];

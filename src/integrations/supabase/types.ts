@@ -274,6 +274,41 @@ export type Database = {
           },
         ]
       }
+      historique_activite: {
+        Row: {
+          annee_olb: number
+          montant_pepettes: number
+          nb_bugne: number
+          nb_recos: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          annee_olb: number
+          montant_pepettes?: number
+          nb_bugne?: number
+          nb_recos?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          annee_olb?: number
+          montant_pepettes?: number
+          nb_bugne?: number
+          nb_recos?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "historique_activite_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "membres"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inscriptions: {
         Row: {
           created_at: string

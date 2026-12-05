@@ -4,6 +4,9 @@
  *  - mensuel : un mois comparé au mois précédent entier (M-1) ;
  *  - podium : top 3 des membres du mois, jusqu'à la dernière réunion passée.
  *
+ * Annuel : si un admin a saisi les totaux d'une année (table
+ * `historique_activite`), ils remplacent le calcul automatique.
+ *
  * Indicateurs globaux (rattachés à la date de réunion = semaines.date_fin) :
  *  - Les recommandations : reco interne + reco externe (nombre de saisies) ;
  *  - Thank U for Pépettes : somme des montants « merci pour le business » ;
@@ -143,6 +146,27 @@ function statsGlobales(a: Activite): StatsActivite {
 
 export async function calculerStatsActivite(plage: Plage) {
   return statsGlobales(await chargerActivite(plage));
+}
+
+/**
+ * Totaux d'une année OLB : le total saisi par un admin dans
+ * `historique_activite` fait foi ; à défaut, calcul à partir des recos.
+ */
+export async function statsAnneeOlb(anneeDebut: number): Promise<StatsActivite> {
+  const { data, error } = await supabase
+    .from("historique_activite")
+    .select("nb_recos, montant_pepettes, nb_bugne")
+    .eq("annee_olb", anneeDebut)
+    .maybeSingle();
+  // Erreur (ex. migration pas encore appliquée) : on retombe sur le calcul.
+  if (!error && data) {
+    return {
+      recos: data.nb_recos,
+      pepettes: Number(data.montant_pepettes),
+      bugne: data.nb_bugne,
+    };
+  }
+  return calculerStatsActivite(plageAnneeOlb(anneeDebut));
 }
 
 // --- 3. Podium ----------------------------------------------------------------
@@ -424,15 +448,50 @@ function slidePodium(pptx: PptxGenJS, dateInclus: string, podium: Podium) {
   });
 }
 
+/**
+ * Télécharge la présentation après correction du XML généré par pptxgenjs :
+ *  - chaque police reçoit aussi des variantes « ea »/« cs » avec un jeu de
+ *    caractères chinois (charset -122/-120). PowerPoint s'en sert pour « € »
+ *    ou « ▲ » et affiche alors toute la ligne en caractères illisibles :
+ *    on retire ces variantes (le texte reste dans la police latine) ;
+ *  - des <a:pPr> parasites sont insérés entre les runs d'un même paragraphe
+ *    (XML invalide) : on les supprime, seul le premier est valide.
+ */
+async function telecharger(pptx: PptxGenJS, fileName: string) {
+  const [{ default: JSZip }, brut] = await Promise.all([
+    import("jszip"),
+    pptx.write({ outputType: "arraybuffer" }) as Promise<ArrayBuffer>,
+  ]);
+  const zip = await JSZip.loadAsync(brut);
+  const slides = Object.keys(zip.files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f));
+  for (const f of slides) {
+    const xml = (await zip.file(f)!.async("string"))
+      .replace(/<a:(?:ea|cs) typeface="[^"]*" pitchFamily="\d+" charset="-?\d+"\/>/g, "")
+      .replace(/(<\/a:r>)<a:pPr[^>]*>(?:<a:buNone\/>)?<\/a:pPr>/g, "$1")
+      .replace(/(<\/a:r>)<a:pPr[^>]*\/>/g, "$1");
+    zip.file(f, xml);
+  }
+  const blob = await zip.generateAsync({
+    type: "blob",
+    compression: "DEFLATE",
+    mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 // --- 6. Exports ---------------------------------------------------------------
 
 const refAnnee = (anneeDebut: number) => `${anneeDebut - 1}-${String(anneeDebut).slice(2)}`; // 2024-25
 
 async function ajouterAnnuel(pptx: PptxGenJS, anneeDebut: number) {
-  const [c, p] = await Promise.all([
-    calculerStatsActivite(plageAnneeOlb(anneeDebut)),
-    calculerStatsActivite(plageAnneeOlb(anneeDebut - 1)),
-  ]);
+  const [c, p] = await Promise.all([statsAnneeOlb(anneeDebut), statsAnneeOlb(anneeDebut - 1)]);
   slideIndicateurs(
     pptx,
     ["RAPPORT D'ACTIVITÉ ANNUEL", `Juin ${anneeDebut} au 31 Mai ${anneeDebut + 1}`],
@@ -470,21 +529,19 @@ async function ajouterPodium(pptx: PptxGenJS, moisKey: string) {
 export async function exportRapportAnnuelPptx(anneeDebut: number) {
   const pptx = await nouvellePresentation("Rapport d'activité annuel");
   await ajouterAnnuel(pptx, anneeDebut);
-  await pptx.writeFile({
-    fileName: `rapport-activite-annuel-OLB-${anneeDebut}-${anneeDebut + 1}.pptx`,
-  });
+  await telecharger(pptx, `rapport-activite-annuel-OLB-${anneeDebut}-${anneeDebut + 1}.pptx`);
 }
 
 export async function exportRapportMensuelPptx(moisKey: string) {
   const pptx = await nouvellePresentation("Rapport d'activité mensuel");
   await ajouterMensuel(pptx, moisKey);
-  await pptx.writeFile({ fileName: `rapport-activite-OLB-${moisKey}.pptx` });
+  await telecharger(pptx, `rapport-activite-OLB-${moisKey}.pptx`);
 }
 
 export async function exportPodiumPptx(moisKey: string) {
   const pptx = await nouvellePresentation("Podium");
   await ajouterPodium(pptx, moisKey);
-  await pptx.writeFile({ fileName: `podium-OLB-${moisKey}.pptx` });
+  await telecharger(pptx, `podium-OLB-${moisKey}.pptx`);
 }
 
 /** Les 3 slides dans un seul fichier : annuel, mensuel, podium. */
@@ -494,5 +551,5 @@ export async function exportRapportCompletPptx(anneeDebut: number, moisKey: stri
   await ajouterAnnuel(pptx, anneeDebut);
   await ajouterMensuel(pptx, moisKey);
   await ajouterPodium(pptx, moisKey);
-  await pptx.writeFile({ fileName: `rapport-activite-OLB-complet-${moisKey}.pptx` });
+  await telecharger(pptx, `rapport-activite-OLB-complet-${moisKey}.pptx`);
 }
